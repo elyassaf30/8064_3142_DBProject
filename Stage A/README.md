@@ -234,7 +234,7 @@ PK = מפתח ראשי, FK = מפתח זר. כל השדות הם שדות חוב
 </div>
 
 ```
-cd "שלב א"
+cd "Stage A"
 python Programing/generate_data.py
 ```
 
@@ -279,7 +279,7 @@ python Programing/generate_data.py
 </div>
 
 ```
-docker exec PostgreSQL_DB pg_dump -U "Aciva&Elyassaf" -d "Aciva&Elyassaf" -F c > "שלב א\backup_2026-11-22.backup"
+docker exec PostgreSQL_DB pg_dump -U "Aciva&Elyassaf" -d "Aciva&Elyassaf" -F c > "Stage A\backup_2026-11-22.backup"
 ```
 
 <div dir="rtl">

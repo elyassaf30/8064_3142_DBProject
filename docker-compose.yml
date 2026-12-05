@@ -13,8 +13,8 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - "./שלב א/createTables.sql:/docker-entrypoint-initdb.d/01-createTables.sql"
-      - "./שלב א/insertTables.sql:/docker-entrypoint-initdb.d/02-insertTables.sql"
+      - "./Stage A/createTables.sql:/docker-entrypoint-initdb.d/01-createTables.sql"
+      - "./Stage A/insertTables.sql:/docker-entrypoint-initdb.d/02-insertTables.sql"
       - ./backups:/backups
       - postgres_data:/var/lib/postgresql
     networks:

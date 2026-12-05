@@ -11,7 +11,7 @@ The full file combines the three data-population methods:
   C. PostgresGenerateSeries/generateSeries.sql - generate_series() in Postgres
 
 Standard library only. random.seed() makes every run produce the same data.
-Usage (from the "שלב א" folder):  python Programing/generate_data.py
+Usage (from the "Stage A" folder):  python Programing/generate_data.py
 """
 
 import random
@@ -20,7 +20,7 @@ from pathlib import Path
 
 random.seed(2026)
 
-ROOT = Path(__file__).resolve().parent.parent          # the "שלב א" folder
+ROOT = Path(__file__).resolve().parent.parent          # the "Stage A" folder
 METHOD_A = ROOT / "ManualInserts" / "manualInserts.sql"
 METHOD_C = ROOT / "PostgresGenerateSeries" / "generateSeries.sql"
 OUT_B = ROOT / "Programing" / "generatedInserts.sql"
