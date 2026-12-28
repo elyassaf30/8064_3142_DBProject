@@ -18,6 +18,7 @@
 - [דוח שלב א – עיצוב, בנייה, אכלוס נתונים וגיבוי](Stage%20A/README.md)
 - [דוח שלב ב – שאילתות ואילוצים](Stage%20B/README.md)
 - [דוח שלב ג – אינטגרציה ומבטים](Stage%20C/README.md)
+- [דוח שלב ד – תכנות](Stage%20D/README.md)
 
 ## מבוא
 
@@ -59,7 +60,7 @@ https://ai.studio/apps/9d5f3995-79eb-4a04-adef-a010a644c196
 | א | עיצוב, בנייה, אכלוס נתונים וגיבוי | [Stage A](Stage%20A/README.md) |
 | ב | שאילתות ואילוצים | [Stage B](Stage%20B/README.md) |
 | ג | אינטגרציה ומבטים (עם אגף משאבי אנוש) | [Stage C](Stage%20C/README.md) |
-| ד | תכנות | יתווסף |
+| ד | תכנות (פונקציות, פרוצדורות וטריגרים ב-PL/pgSQL) | [Stage D](Stage%20D/README.md) |
 | ה | ממשק גרפי | יתווסף |
 
 ## הרצת מסד הנתונים
@@ -93,12 +94,12 @@ docker compose up -d
 בהרצה הראשונה דוקר יוצר את הטבלאות ומכניס את נתוני שלב א מתוך הקבצים `createTables.sql` ו-`insertTables.sql` שבתיקייה "Stage A".
 pgAdmin זמין בכתובת `http://localhost:8080`.
 
-3. כדי לקבל את המסד במצב העדכני (המסד המשולב של שלב ג), משחזרים את הגיבוי של השלב האחרון:
+3. כדי לקבל את המסד במצב העדכני (המסד המשולב, עם התוכניות של שלב ד), משחזרים את הגיבוי של השלב האחרון:
 
 </div>
 
 ```
-docker cp "Stage C/backup3.backup" PostgreSQL_DB:/tmp/backup3.backup
+docker cp "Stage D/backup4.backup" PostgreSQL_DB:/tmp/backup4.backup
 docker exec PostgreSQL_DB createdb -U <DB_USER_SECRET> welfare_restore
-docker exec PostgreSQL_DB pg_restore -U <DB_USER_SECRET> -d welfare_restore --no-owner --no-privileges /tmp/backup3.backup
+docker exec PostgreSQL_DB pg_restore -U <DB_USER_SECRET> -d welfare_restore --no-owner --no-privileges /tmp/backup4.backup
 ```
