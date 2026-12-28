@@ -24,7 +24,7 @@
 בשלב הזה קיבלנו גיבוי של מסד נתונים של אגף אחר במערכת האקדמיה, וחיברנו אותו למסד שלנו (אגף רווחת הסטודנט) כך שיהיה מסד משולב אחד.
 
 - **מה קיבלנו:** קובץ גיבוי של PostgreSQL 18 בשם `collegeDB` ([backup_hr_unit.backup](backup_hr_unit.backup)). זה **אגף משאבי אנוש**: עובדי המכללה, המחלקות, קורסי ההשתלמות ושעון הנוכחות.
-- **שיטת העבודה:** בנינו מהגיבוי DSD, ממנו ERD (הינדוס לאחור), ומשני ה-ERD בנינו ERD משולב. את המסד המשולב קיבלנו בלי ליצור טבלאות מחדש: שחזרנו את שני הגיבויים לאותו מסד, ומשם השתמשנו רק ב-`ALTER TABLE`, `INSERT ... SELECT`, `UPDATE` ו-`DROP`.
+- **שיטת העבודה:** בנינו מהגיבוי DSD, ממנו ERD (הינדוס לאחור), ומשני ה-ERD בנינו ERD משולב. את האינטגרציה עשינו בדרך של **migration**: בנינו מערכת חדשה, `college_db`, עם הסכמה המשולבת, והעברנו אליה את כל הנתונים משתי המערכות המקוריות. שתי המערכות המקוריות לא השתנו.
 - **נקודת המפגש בין האגפים:** שני האגפים מנהלים עובדים. אצלנו `STAFF_MEMBER` (אחראי מעונות וקופאים), ואצלם `employee` (סגל מנהלי וסגל אקדמי). אלה אותה ישות בעולם האמיתי, עובד של המכללה, ולכן איחדנו אותן.
 
 הטבלאות שקיבלנו:
@@ -104,7 +104,7 @@
 | # | החלטה | הסבר |
 |---|---|---|
 | 1 | **שמות בסגנון אחד** | אצלם השמות היו צמודים (`employeeid`, `trainingcourse`), ואצלנו עם קו תחתון (`staff_id`). שינינו את השמות שלהם לסגנון שלנו (`staff_id`, `training_course`). השמות שלנו לא השתנו, ולכן השאילתות משלב ב לא נפגעו |
-| 2 | **STAFF_MEMBER ו-EMPLOYEE הן ישות אחת** | שתיהן מתארות עובד של המכללה. השארנו את `STAFF_MEMBER` (הטבלה שלנו) כישות-העל, הוספנו לה את העמודות של `employee`, העברנו אליה את העובדים שלהם, ומחקנו את `employee`. בחרנו בטבלה שלנו כי אצלנו 4 טבלאות תלויות בה, ישירות או דרך תתי-הישויות (`DORM_MANAGER`, `CASHIER`, `BUILDING`, `MEAL_PURCHASE`), וכל השאילתות משלב ב משתמשות בשם שלה. אצלם רק 4 טבלאות מצביעות על `employee`, וקל להפנות אותן מחדש |
+| 2 | **STAFF_MEMBER ו-EMPLOYEE הן ישות אחת** | שתיהן מתארות עובד של המכללה. במערכת החדשה יש טבלה אחת, `STAFF_MEMBER`, עם העמודות של שתיהן, וכל העובדים משתי המערכות עוברים אליה. בחרנו בשם שלנו כי אצלנו 4 טבלאות תלויות בה, ישירות או דרך תתי-הישויות (`DORM_MANAGER`, `CASHIER`, `BUILDING`, `MEAL_PURCHASE`), וכל השאילתות משלב ב משתמשות בשם הזה. אצלם רק 4 טבלאות מצביעות על `employee`, ובמערכת החדשה הן מצביעות על `STAFF_MEMBER` |
 | 3 | **התנגשות מספרי עובד** | אצלנו מספרי העובדים הם 1–1201, ואצלם 1–1000, כך שאותו מספר שייך לשני אנשים שונים. הוספנו 2000 לכל מספר עובד שלהם (2001–3000). בדקנו שמדובר באנשים שונים: אין אף שם מלא שמופיע בשתי הקבוצות |
 | 4 | **מחלקה ושכר לעובדים שלנו** | אצלם לכל עובד יש מחלקה ושכר (חובה). הוספנו מחלקה חדשה "Student Welfare" (מספר 601) ושייכנו אליה את כל 1,101 העובדים שלנו. האגף שלנו לא שמר שכר, ולכן קבענו שכר לפי תפקיד וותק: אחראי מעונות 12,000 ש"ח ועוד 250 ש"ח לכל שנת ותק, קופאי 7,500 ש"ח ועוד 150 ש"ח לכל שנת ותק. בלי שכר, העובדים שלנו לא היו נכנסים לחישובי השכר של HR |
 | 5 | **טלפון ותעודת זהות לא חובה** | אצלנו טלפון היה חובה ואין תעודת זהות. אצלם יש תעודת זהות (חובה) ואין טלפון. במסד המשולב שתיהן לא חובה, אבל נשארו ייחודיות (`UNIQUE`). את השדות האלה השארנו ריקים ולא השלמנו, כי טלפון ותעודת זהות הם פרטים אישיים אמיתיים, ואי אפשר לחשב אותם כמו שחישבנו שכר |
@@ -115,100 +115,117 @@
 
 ## תהליך האינטגרציה והפקודות
 
-כל הפקודות נמצאות ב-[Integrate.sql](Integrate.sql). כל הקובץ רץ כטרנזקציה אחת (`BEGIN ... COMMIT`): אם שלב אחד נכשל, שום דבר לא משתנה. בהרצה הראשונה זה קרה בפועל: המחלקה החדשה קיבלה מספר 600, שכבר היה תפוס אצלם. הכול התבטל, תיקנו ל-601 והרצנו שוב.
+### הדרך שבחרנו: migration
+מבין שלוש דרכי האינטגרציה, עשינו **migration**: בנינו מערכת **חדשה**, המסד `college_db`, עם הסכמה המשולבת, והעברנו אליה את כל הנתונים משתי המערכות המקוריות.
 
-**שלב 0 – שני הגיבויים לאותו מסד.** משחזרים למסד ריק קודם את הגיבוי שלנו משלב ב ואחר כך את הגיבוי שקיבלנו. אין אף טבלה או אילוץ עם אותו שם בשני הגיבויים, ולכן שני השחזורים עוברים בלי התנגשות:
+- **שתי המערכות המקוריות לא השתנו.** `welfare_db` (שלנו, במצב של סוף שלב ב) ו-`hr_db` (משאבי אנוש, כמו שקיבלנו) נשארו בדיוק כמו שהיו. אפשר לחזור אליהן בכל רגע.
+- **הנתונים נקראים דרך `postgres_fdw`.** מתוך `college_db` מתחברים לשתי המערכות, וכל טבלה שלהן מופיעה כ-foreign table. משם מעבירים את הנתונים עם `INSERT ... SELECT`, ובזמן ההעברה עושים את השינויים שהוחלטו: שמות, מספרי עובד, מחלקה ושכר.
+- **בסוף ההעברה החיבור נמחק.** `college_db` עומד בפני עצמו ולא תלוי במערכות הישנות.
+
+כל הפקודות נמצאות ב-[Integrate.sql](Integrate.sql). כל הקובץ רץ כטרנזקציה אחת (`BEGIN ... COMMIT`): אם שלב אחד נכשל, שום דבר לא נוצר.
+
+**שלב 0 – שלושה מסדים.** משחזרים כל גיבוי מקורי למסד משלו, ויוצרים מסד ריק למערכת החדשה:
 
 </div>
 
 ```
 docker cp "Stage B/backup2.backup"        PostgreSQL_DB:/tmp/ours.backup
 docker cp "Stage C/backup_hr_unit.backup" PostgreSQL_DB:/tmp/hr.backup
-docker exec PostgreSQL_DB createdb   -U <user> welfare_integrated
-docker exec PostgreSQL_DB pg_restore -U <user> -d welfare_integrated --no-owner --no-privileges /tmp/ours.backup
-docker exec PostgreSQL_DB pg_restore -U <user> -d welfare_integrated --no-owner --no-privileges /tmp/hr.backup
+docker exec PostgreSQL_DB createdb   -U <user> welfare_db
+docker exec PostgreSQL_DB pg_restore -U <user> -d welfare_db --no-owner --no-privileges /tmp/ours.backup
+docker exec PostgreSQL_DB createdb   -U <user> hr_db
+docker exec PostgreSQL_DB pg_restore -U <user> -d hr_db      --no-owner --no-privileges /tmp/hr.backup
+docker exec PostgreSQL_DB createdb   -U <user> college_db
 ```
 
 <div dir="rtl">
 
-**שלב 1 – שמות.** `ALTER TABLE ... RENAME` לטבלאות, לעמודות ולאילוצים שלהם (החלטה 1). למשל:
+את `Integrate.sql` מריצים כשמחוברים ל-`college_db`.
+
+**שלב 1 – חיבור לשתי המערכות המקוריות.** יוצרים שרת `postgres_fdw` לכל מערכת, ומייבאים את הטבלאות שלה לסכמה נפרדת: `src_welfare` לטבלאות שלנו, ו-`src_hr` לטבלאות של משאבי אנוש:
 
 </div>
 
 ```sql
-ALTER TABLE attendancerecord RENAME TO attendance_record;
-ALTER TABLE attendance_record RENAME COLUMN employeeid TO staff_id;
-ALTER TABLE attendance_record RENAME COLUMN workdate   TO work_date;
+CREATE EXTENSION IF NOT EXISTS postgres_fdw;
+
+CREATE SERVER src_hr_server FOREIGN DATA WRAPPER postgres_fdw
+  OPTIONS (host 'localhost', port '5432', dbname 'hr_db');
+
+CREATE SCHEMA src_hr;
+IMPORT FOREIGN SCHEMA public FROM SERVER src_hr_server INTO src_hr;
 ```
 
 <div dir="rtl">
 
-**שלב 2 – מספרי עובד (החלטה 3).** כל המפתחות הזרים שלהם ל-`employee` מוגדרים `ON UPDATE CASCADE`. לכן מספיק לעדכן את `employee`, והמספרים החדשים עוברים לבד לכל הטבלאות שמצביעות עליו:
+**שלב 2 – הסכמה המשולבת.** `CREATE TABLE` לכל 19 הטבלאות של ה-ERD המשולב:
+- **הטבלאות שלנו** נבנות בדיוק כמו בסוף שלב ב, כולל האילוצים והאינדקסים שהוספנו בשלב ב.
+- **הטבלאות של משאבי אנוש** מקבלות את סגנון השמות שלנו (החלטה 1) ושומרות על כל האילוצים שלהן.
+- **`staff_member` היא ישות-העל המאוחדת** (החלטות 2, 5, 6):
 
 </div>
 
 ```sql
-UPDATE employee
-SET employeeid = employeeid + 2000;
+CREATE TABLE staff_member
+(
+  staff_id       INT            NOT NULL,
+  first_name     VARCHAR(50)    NOT NULL,
+  last_name      VARCHAR(50)    NOT NULL,
+  phone          VARCHAR(10),
+  hire_date      DATE           NOT NULL,
+  id_number      VARCHAR(9),
+  base_salary    NUMERIC(10,2)  NOT NULL,
+  department_id  INT            NOT NULL,
+  CONSTRAINT pk_staff_member        PRIMARY KEY (staff_id),
+  CONSTRAINT uq_staff_phone         UNIQUE (phone),
+  CONSTRAINT uq_staff_id_number     UNIQUE (id_number),
+  CONSTRAINT fk_staff_department    FOREIGN KEY (department_id)
+      REFERENCES department (department_id) ON DELETE RESTRICT,
+  CONSTRAINT chk_staff_first_name   CHECK (first_name ~ '^[[:alnum:]]+([ ''-][[:alnum:]]+)*$'),
+  CONSTRAINT chk_staff_last_name    CHECK (last_name  ~ '^[[:alnum:]]+([ ''-][[:alnum:]]+)*$'),
+  CONSTRAINT chk_staff_id_number    CHECK (id_number ~ '^[0-9]{9}$'),
+  CONSTRAINT chk_staff_salary       CHECK (base_salary >= 5000)
+  -- + the other checks of our STAFF_MEMBER (id, phone, hire date)
+);
 ```
 
 <div dir="rtl">
 
-**שלב 3 – הרחבת STAFF_MEMBER (החלטות 2, 5, 6).** מוסיפים את העמודות של `employee`, מוותרים על חובת הטלפון, ומחליפים את אילוצי השם:
+**שלב 3 – העברת הנתונים.** `INSERT ... SELECT` מה-foreign tables לטבלאות החדשות, טבלאות-אב לפני טבלאות-בן. `staff_member` מתמלאת משני מקורות:
+- **העובדים שלנו** שומרים על המספרים שלהם (1–1201). הם מקבלים את המחלקה החדשה, Student Welfare (מספר 601), ושכר לפי תפקיד וותק (החלטה 4).
+- **העובדים של משאבי אנוש** עוברים עם המספר שלהם ועוד 2000 (החלטה 3). העמודה `employeetype` לא עוברת (החלטה 7). כל טבלה של HR שמצביעה על עובד (תתי-הישויות, נוכחות, השתלמויות) עוברת עם אותה תוספת של 2000, כך שהקשרים נשמרים.
 
 </div>
 
 ```sql
-ALTER TABLE STAFF_MEMBER
-  ALTER COLUMN first_name TYPE VARCHAR(50),
-  ALTER COLUMN last_name  TYPE VARCHAR(50),
-  ALTER COLUMN phone DROP NOT NULL,
-  DROP CONSTRAINT chk_staff_first_name,
-  DROP CONSTRAINT chk_staff_last_name,
-  ADD  CONSTRAINT chk_staff_first_name CHECK (first_name ~ '^[[:alnum:]]+([ ''-][[:alnum:]]+)*$'),
-  ADD  CONSTRAINT chk_staff_last_name  CHECK (last_name  ~ '^[[:alnum:]]+([ ''-][[:alnum:]]+)*$'),
-  ADD COLUMN id_number      VARCHAR(9),
-  ADD COLUMN base_salary    NUMERIC(10,2),
-  ADD COLUMN department_id  INT,
-  ADD CONSTRAINT uq_staff_id_number   UNIQUE (id_number),
-  ADD CONSTRAINT chk_staff_id_number  CHECK (id_number ~ '^[0-9]{9}$'),
-  ADD CONSTRAINT chk_staff_salary     CHECK (base_salary >= 5000),
-  ADD CONSTRAINT fk_staff_department  FOREIGN KEY (department_id)
-      REFERENCES department (department_id) ON DELETE RESTRICT;
-```
-
-<div dir="rtl">
-
-**שלב 4 – מחלקה ושכר לעובדים שלנו (החלטה 4).** `INSERT` של המחלקה "Student Welfare", ואחריו `UPDATE` של המחלקה והשכר לאחראי המעונות ולקופאים.
-
-**שלב 5 – העברת העובדים שלהם.** `INSERT ... SELECT` מ-`employee` ל-`STAFF_MEMBER`, בלי `employeetype` (החלטה 7):
-
-</div>
-
-```sql
-INSERT INTO STAFF_MEMBER (staff_id, first_name, last_name, phone, hire_date,
+INSERT INTO staff_member (staff_id, first_name, last_name, phone, hire_date,
                           id_number, base_salary, department_id)
-SELECT employeeid, firstname, lastname, NULL, hiredate,
+SELECT employeeid + 2000, firstname, lastname, NULL, hiredate,
        id_number, basesalary, departmentid
-FROM employee;
+FROM src_hr.employee;
+
+INSERT INTO attendance_record (staff_id, record_id, work_date, clock_in_time, clock_out_time)
+SELECT employeeid + 2000, recordid, workdate, clockintime, clockouttime
+FROM src_hr.attendancerecord;
 ```
 
 <div dir="rtl">
 
-**שלב 6 – הפניית המפתחות הזרים (החלטה 8).** בכל אחת מ-4 הטבלאות שלהם מוחקים את ה-FK ל-`employee` ומוסיפים FK ל-`STAFF_MEMBER`:
+**שלב 4 – בדיקה שלא אבד כלום.** בלוק `DO` משווה, לכל אחת מ-19 הטבלאות, את מספר השורות במערכת החדשה למספר השורות במקור. אם יש הבדל אפילו בטבלה אחת, הבלוק זורק שגיאה וכל ה-migration מתבטל.
+
+**שלב 5 – ניתוק מהמערכות הישנות.** מוחקים את ה-foreign tables, את השרתים ואת ההרחבה `postgres_fdw`. מעכשיו `college_db` היא מערכת עצמאית:
 
 </div>
 
 ```sql
-ALTER TABLE attendance_record
-  DROP CONSTRAINT fk_attendance_employee,
-  ADD  CONSTRAINT fk_attendance_staff FOREIGN KEY (staff_id)
-       REFERENCES STAFF_MEMBER (staff_id) ON DELETE CASCADE;
+DROP SCHEMA src_welfare CASCADE;
+DROP SCHEMA src_hr      CASCADE;
+DROP SERVER src_welfare_server CASCADE;
+DROP SERVER src_hr_server      CASCADE;
+DROP EXTENSION postgres_fdw;
 ```
 
 <div dir="rtl">
-
-**שלב 7 – מחיקת `employee`.** לפני המחיקה, בלוק `DO` בודק שכל עובד הגיע ל-`STAFF_MEMBER` עם אותה תעודת זהות, אותו שכר ואותה מחלקה. אם חסר עובד אחד, הבלוק זורק שגיאה וכל הטרנזקציה מתבטלת. אחרי המחיקה, המחלקה והשכר הופכים לחובה (`SET NOT NULL`), ונוסף אינדקס על `department_id` במקום האינדקס שהיה להם על `employee`.
 
 ## DSD אחרי האינטגרציה
 
@@ -224,7 +241,7 @@ ALTER TABLE attendance_record
 
 ## בדיקת הנתונים
 
-בסוף [Integrate.sql](Integrate.sql) יש שתי שאילתות בדיקה. בכל 19 הטבלאות יש נתונים, משני האגפים:
+בסוף [Integrate.sql](Integrate.sql) יש שתי שאילתות בדיקה על `college_db`. בכל 19 הטבלאות יש נתונים, משני האגפים, וכל מספר זהה למספר השורות במקור:
 
 | טבלה | שורות | מקור |
 |---|---|---|
@@ -254,8 +271,8 @@ ALTER TABLE attendance_record
 
 | role | staff | first_id | last_id | avg_salary |
 |---|---|---|---|---|
-| Dorm manager | 500 | 1 | 500 | 15,917.00 |
-| Cashier | 601 | 501 | 1201 | 9,938.19 |
+| Dorm manager | 500 | 1 | 500 | 15,928.00 |
+| Cashier | 601 | 501 | 1201 | 9,941.43 |
 | Administrative | 500 | 2001 | 2750 | 20,742.11 |
 | Academic | 500 | 2251 | 3000 | 21,815.11 |
 
@@ -267,7 +284,7 @@ ALTER TABLE attendance_record
 
 ## השאילתות של שלב ב על המסד המשולב
 
-הרצנו את כל [Queries.sql](../Stage%20B/Queries.sql) של שלב ב על המסד המשולב, בתוך טרנזקציה שבסופה `ROLLBACK`, כדי שפקודות ה-UPDATE וה-DELETE לא ישנו את הנתונים.
+הרצנו את כל [Queries.sql](../Stage%20B/Queries.sql) של שלב ב על המערכת החדשה (`college_db`), בתוך טרנזקציה שבסופה `ROLLBACK`, כדי שפקודות ה-UPDATE וה-DELETE לא ישנו את הנתונים.
 
 | | תוצאה |
 |---|---|
@@ -506,9 +523,9 @@ ORDER BY monthly_payroll DESC;
 | staff_type | employees | avg_seniority | avg_salary | monthly_payroll | avg_trainings | avg_daily_hours |
 |---|---|---|---|---|---|---|
 | Academic | 500 | 5.6 | 21815.11 | 10907556.71 | 15.2 | 8.49 |
-| Administrative | 500 | 5.9 | 20742.11 | 10371056.03 | 15.4 | 8.50 |
-| Dorm manager | 500 | 15.7 | 15917.00 | 7958500.00 | 0.0 | |
-| Cashier | 601 | 16.3 | 9938.19 | 5972850.00 | 0.0 | |
+| Administrative | 500 | 6.0 | 20742.11 | 10371056.03 | 15.4 | 8.50 |
+| Dorm manager | 500 | 15.7 | 15928.00 | 7964000.00 | 0.0 | |
+| Cashier | 601 | 16.3 | 9941.43 | 5974800.00 | 0.0 | |
 
 <div dir="rtl">
 
@@ -558,12 +575,12 @@ LIMIT 10;
 
 ## גיבוי
 
-גיבוי של המסד המשולב, כולל המבטים: [backup3.backup](backup3.backup). בדקנו שהוא משוחזר בלי שגיאות למסד ריק: 19 טבלאות ושני המבטים.
+גיבוי של המערכת החדשה, `college_db`, כולל המבטים: [backup3.backup](backup3.backup). בדקנו שהוא משוחזר בלי שגיאות למסד ריק: 19 טבלאות, שני המבטים, ואין בו שום חיבור למערכות הישנות.
 
 </div>
 
 ```
-docker exec PostgreSQL_DB pg_dump -U <user> -d welfare_integrated -Fc --no-owner --no-privileges -f /tmp/backup3.backup
+docker exec PostgreSQL_DB pg_dump -U <user> -d college_db -Fc --no-owner --no-privileges -f /tmp/backup3.backup
 docker cp PostgreSQL_DB:/tmp/backup3.backup "Stage C/backup3.backup"
 ```
 
@@ -579,9 +596,9 @@ docker cp PostgreSQL_DB:/tmp/backup3.backup "Stage C/backup3.backup"
 | [DSD&ERD/integrated_ERD.erdplus](DSD%26ERD/integrated_ERD.erdplus), [DSD&ERD/integrated_ERD.png](DSD%26ERD/integrated_ERD.png) | ERD משולב |
 | [DSD&ERD/integrated_DSD_01.png](DSD%26ERD/integrated_DSD_01.png), [DSD&ERD/integrated_DSD_02.png](DSD%26ERD/integrated_DSD_02.png) | DSD אחרי האינטגרציה (שני חלקים) |
 | [screens/integrate_run.png](screens/integrate_run.png) | הרצת שאילתת הבדיקה אחרי האינטגרציה |
-| [Integrate.sql](Integrate.sql) | פקודות השינוי של הטבלאות והעברת הנתונים |
+| [Integrate.sql](Integrate.sql) | ה-migration: יצירת הטבלאות של המערכת החדשה והעברת הנתונים משתי המערכות |
 | [Views.sql](Views.sql) | המבטים והשאילתות עליהם |
 | [QueriesCheck.sql](QueriesCheck.sql) | שאילתות משלב ב שעודכנו אחרי האינטגרציה |
-| [backup3.backup](backup3.backup) | גיבוי המסד המשולב |
+| [backup3.backup](backup3.backup) | גיבוי המערכת החדשה (`college_db`) |
 
 </div>
