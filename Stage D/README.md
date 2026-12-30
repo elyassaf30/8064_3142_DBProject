@@ -25,7 +25,7 @@
 בשלב הזה כתבנו תוכניות PL/pgSQL על המסד המשולב משלב ג (`college_db`, המערכת שנוצרה ב-migration של אגף רווחת הסטודנט ואגף משאבי אנוש). התוכניות משתמשות בטבלאות של שני האגפים.
 
 | סוג | תוכנית | האגף | מה היא עושה |
-|---|---|---|---|
+|---:|---:|---:|---:|
 | פונקציה | `fn_training_gap_report` | משאבי אנוש | מחזירה Ref Cursor של העובדים במחלקה שצריכים השתלמות |
 | פונקציה | `fn_manager_bonus_pct` | רווחת הסטודנט | מחשבת את אחוז ההעלאה של אחראי מעונות לפי התפוסה בבניין שלו |
 | פרוצדורה | `pr_assign_training` | משאבי אנוש | רושמת להשתלמות את העובדים במחלקה שצריכים אותה, לפי מספר המקומות בקורס |
@@ -44,7 +44,7 @@
 כל השינויים נמצאים ב-[AlterTable.sql](AlterTable.sql):
 
 | שינוי | פקודה | למה |
-|---|---|---|
+|---:|---:|---:|
 | עמודה חדשה `last_raise_date` ב-`staff_member` | `ALTER TABLE ... ADD COLUMN` | פרוצדורת ההעלאות נותנת לכל עובד העלאה אחת בשנה לכל היותר, ולכן צריך לדעת מתי הייתה ההעלאה האחרונה |
 | אילוץ `chk_staff_last_raise` | `ALTER TABLE ... ADD CONSTRAINT` | תאריך ההעלאה לא יכול להיות לפני תאריך הקליטה |
 | טבלה חדשה `salary_history` | `CREATE TABLE` | היסטוריית שכר: שורה לכל שינוי שכר, עם השכר הקודם, השכר החדש והסיבה. רק הטריגר `trg_salary_change` כותב אליה |
@@ -89,7 +89,7 @@ CREATE INDEX idx_salary_history_staff ON salary_history (staff_id);
 ## התוכניות ואלמנטי התכנות
 
 | תוכנית | Cursor מרומז | Cursor מפורש | Ref Cursor | DML | הסתעפויות | לולאות | Exception | רשומות |
-|---|---|---|---|---|---|---|---|---|
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `fn_training_gap_report` | ✓ | | ✓ (מחזירה) | | ✓ | ✓ | ✓ זורקת | ✓ |
 | `fn_manager_bonus_pct` | | ✓ | | | ✓ | ✓ | ✓ זורקת | ✓ |
 | `pr_assign_training` | ✓ | ✓ | | ✓ INSERT | ✓ | ✓ | ✓ זורקת ותופסת | ✓ |
@@ -263,7 +263,7 @@ ERROR:  p_years must be a positive number of years (got 0)
 4. מחשבת את אחוז התפוסה וממירה אותו לאחוז העלאה עם `CASE`:
 
 | תפוסה | העלאה |
-|---|---|
+|---:|---:|
 | 40% ומעלה | 5% |
 | 25% עד 40% | 3% |
 | 15% עד 25% | 1.5% |
@@ -1219,7 +1219,7 @@ docker cp PostgreSQL_DB:/tmp/backup4.backup "Stage D/backup4.backup"
 ## קבצי השלב
 
 | קובץ | תוכן |
-|---|---|
+|---:|---:|
 | [AlterTable.sql](AlterTable.sql) | השינויים בטבלאות |
 | [fn_training_gap_report.sql](fn_training_gap_report.sql) | פונקציה 1 |
 | [fn_manager_bonus_pct.sql](fn_manager_bonus_pct.sql) | פונקציה 2 |
