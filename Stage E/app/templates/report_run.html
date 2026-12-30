@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ pick(rep.title) }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('reports_home') }}">{{ t('reports') }}</a> / {{ pick(rep.title) }}</p>
+<section class="hero small"><div>
+  <p class="tag">{{ pick(rep.tag) }}{% if rep.code %} · <code dir="ltr">{{ rep.code }}</code>{% endif %}</p>
+  <h1>{{ pick(rep.title) }}</h1></div></section>
+{% if rep.desc %}<p class="lead">{{ pick(rep.desc) }}</p>{% endif %}
+
+<form method="post" class="panel form">
+  {% if rep.params %}
+  <h2>{{ t('params') }}</h2>
+  <div class="fields">
+    {% for p in rep.params %}
+    <div class="field">
+      <label for="p_{{ p.name }}">{{ pick(p.label) }}</label>
+      {% if p.type == 'ref' %}
+        <input id="p_{{ p.name }}" name="{{ p.name }}" value="{{ shown.get(p.name, '') }}" list="p_{{ p.name }}_list"
+               data-lookup="{{ url_for('lookup', ref_name=p.ref) }}" autocomplete="off" placeholder="{{ t('pick_hint') }}" required>
+        <datalist id="p_{{ p.name }}_list"></datalist>
+      {% else %}
+        <input id="p_{{ p.name }}" name="{{ p.name }}" value="{{ shown.get(p.name, '') }}" required
+               type="{{ {'int': 'number', 'date': 'date'}.get(p.type, 'text') }}">
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <details class="sql"><summary>SQL</summary><pre>{{ rep.sql | trim }}</pre></details>
+  <div class="btns"><button class="btn primary">▶ {{ t('run') }}</button></div>
+</form>
+
+{% if result.notices %}
+<div class="panel">
+  <h2>{{ t('messages') }}</h2>
+  <pre class="notices">{% for n in result.notices %}{{ n }}
+{% endfor %}</pre>
+</div>
+{% endif %}
+
+{% if result.value is not none %}
+<div class="panel"><h2>{{ t('returned') }}</h2><p class="big-value">{{ result.value }}</p></div>
+{% endif %}
+
+{% macro grid(rows) %}
+<div class="scroll">
+<table class="grid data">
+  <thead><tr>{% for k in rows[0].keys() %}<th>{{ rcol(k) }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in rows %}<tr>{% for v in r.values() %}<td>{{ v | cell }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% if result.rows %}
+<div class="panel flush">
+  <h2 class="pad">{{ t('result') }} · {{ "{:,}".format(result.total) }} {{ t('rows') }}
+    {% if result.total > result.rows|length %}<small class="muted">({{ t('shown_first').replace('{n}', result.rows|length|string) }})</small>{% endif %}</h2>
+  {{ grid(result.rows) }}
+</div>
+{% elif ran and result.rows is not none %}
+<div class="panel"><p class="muted">{{ t('no_rows') }}</p></div>
+{% endif %}
+
+{% if result.after %}
+<div class="panel flush">
+  <h2 class="pad">{{ t('see_effect') }}: {{ tname(rep.effect) }}
+    <a class="btn small" href="{{ url_for('table_list', table=rep.effect) }}">{{ t('open') }} →</a></h2>
+  {{ grid(result.after) }}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ tname(table) }}{% endblock %}
+{% block content %}
+{% macro pager() %}
+{% if pages > 1 %}
+<nav class="pager">
+  {% set lo = [1, page - 2]|max %}{% set hi = [pages, page + 2]|min %}
+  <a class="pbtn {{ 'off' if page == 1 }}" href="{{ url_for('table_list', table=table, q=q, page=1) }}" title="{{ t('first') }}">«</a>
+  <a class="pbtn {{ 'off' if page == 1 }}" href="{{ url_for('table_list', table=table, q=q, page=[page-1, 1]|max) }}">{{ t('prev') }}</a>
+  {% if lo > 1 %}<a class="pbtn" href="{{ url_for('table_list', table=table, q=q, page=1) }}">1</a>{% if lo > 2 %}<span class="dots">…</span>{% endif %}{% endif %}
+  {% for n in range(lo, hi + 1) %}
+    <a class="pbtn {{ 'cur' if n == page }}" href="{{ url_for('table_list', table=table, q=q, page=n) }}">{{ n }}</a>
+  {% endfor %}
+  {% if hi < pages %}{% if hi < pages - 1 %}<span class="dots">…</span>{% endif %}<a class="pbtn" href="{{ url_for('table_list', table=table, q=q, page=pages) }}">{{ pages }}</a>{% endif %}
+  <a class="pbtn {{ 'off' if page == pages }}" href="{{ url_for('table_list', table=table, q=q, page=[page+1, pages]|min) }}">{{ t('next') }}</a>
+  <a class="pbtn {{ 'off' if page == pages }}" href="{{ url_for('table_list', table=table, q=q, page=pages) }}" title="{{ t('last') }}">»</a>
+  <form method="get" class="goto">
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+    <label>{{ t('go_to_page') }}</label>
+    <input type="number" name="page" min="1" max="{{ pages }}" value="{{ page }}">
+    <button class="pbtn">↵</button>
+    <span class="muted">{{ t('of') }} {{ pages }}</span>
+  </form>
+</nav>
+{% endif %}
+{% endmacro %}
+
+
+<p class="crumbs"><a href="{{ url_for('screen', name=screen) }}">{{ t(screen) }}</a> / {{ tname(table) }}</p>
+<section class="hero small">
+  <h1>{{ tname(table) }}</h1>
+  <div class="btns">
+    {% if not tdef.readonly %}
+    <a class="btn primary" href="{{ url_for('table_new', table=table) }}">+ {{ t('add') }}</a>
+    <a class="btn" href="{{ url_for('table_edit', table=table) }}">{{ t('update') }}</a>
+    {% endif %}
+  </div>
+</section>
+
+{% if tdef.readonly %}<div class="flash info">{{ t('readonly_note') }}</div>{% endif %}
+
+<form class="searchbar" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ t('search_ph') }}">
+  <button class="btn primary">{{ t('search') }}</button>
+  {% if q %}<a class="btn" href="{{ url_for('table_list', table=table) }}">{{ t('clear') }}</a>{% endif %}
+  <span class="muted">{{ "{:,}".format(total) }} {{ t('rows') }}</span>
+</form>
+
+{{ pager() }}
+<div class="panel flush">
+  <div class="scroll">
+  <table class="grid data">
+    <thead>
+      <tr>
+        {% for c in tdef.columns %}<th class="{{ 'num' if c.type in ('int', 'numeric') and not c.ref }}">{{ colname(c.name) }}</th>{% endfor %}
+        <th class="actions">{{ t('actions') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      {% set keyargs = {} %}
+      {% for k in tdef.key %}{% set _ = keyargs.update({k: r[k]|string}) %}{% endfor %}
+      <tr>
+        {% for c in tdef.columns %}
+          {% if c.ref %}
+            <td>{{ r[c.name ~ '__label'] | cell }}</td>
+          {% elif c.type in ('int', 'numeric') %}
+            <td class="num">{{ r[c.name] | cell }}</td>
+          {% elif c.type == 'bool' %}
+            <td>{{ '🌱 ' if r[c.name] }}{{ r[c.name] | cell }}</td>
+          {% else %}
+            <td>{{ r[c.name] | cell }}</td>
+          {% endif %}
+        {% endfor %}
+        <td class="actions">
+          {% if not tdef.readonly %}
+          <a class="icon-btn" title="{{ t('update') }}" href="{{ url_for('table_edit', table=table, **keyargs) }}">✏️</a>
+          {% endif %}
+          <form method="post" action="{{ url_for('table_delete', table=table) }}" class="inline"
+                onsubmit="return confirm('{{ t('confirm_delete') }}')">
+            {% for k, v in keyargs.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+            <button class="icon-btn" title="{{ t('delete') }}">🗑️</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="{{ tdef.columns|length + 1 }}" class="muted center">{{ t('no_rows') }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+{{ pager() }}
+{% endblock %}

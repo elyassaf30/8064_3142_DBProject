@@ -39,6 +39,28 @@ services:
     networks:
       - zoo_network
 
+  # -------------------------
+  # Web application (Stage E)
+  # -------------------------
+  webapp:
+    build: "./Stage E/app"
+    container_name: welfareApp
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER_SECRET}
+      DB_PASSWORD: ${DB_PASSWORD_SECRET}
+      DB_NAME: ${APP_DB_NAME:-college_db}
+    ports:
+      - "5000:5000"
+    volumes:
+      - "./Stage E/app:/app"
+    depends_on:
+      - db
+    networks:
+      - zoo_network
+
 # -------------------------
 # Volumes
 # -------------------------

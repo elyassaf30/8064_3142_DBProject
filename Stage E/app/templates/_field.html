@@ -1,0 +1,24 @@
+{# One form field. c = column, v = value to show, locked = cannot be changed #}
+{% set fid = 'f_' ~ c.name %}
+<div class="field">
+  <label for="{{ fid }}">{{ colname(c.name) }}{% if c.required and c.type != 'bool' %} <span class="req">*</span>{% endif %}</label>
+  {% if c.ref %}
+    <input id="{{ fid }}" name="{{ c.name }}" value="{{ v if v is not none else '' }}"
+           list="{{ fid }}_list" data-lookup="{{ url_for('lookup', ref_name=c.ref) }}"
+           autocomplete="off" placeholder="{{ t('pick_hint') }}"
+           {{ 'required' if c.required }} {{ 'readonly' if locked }}>
+    <datalist id="{{ fid }}_list"></datalist>
+  {% elif c.choices %}
+    <select id="{{ fid }}" name="{{ c.name }}" {{ 'required' if c.required }} {{ 'disabled' if locked }}>
+      <option value=""></option>
+      {% for ch in c.choices %}<option {{ 'selected' if v == ch }}>{{ ch }}</option>{% endfor %}
+    </select>
+    {% if locked %}<input type="hidden" name="{{ c.name }}" value="{{ v }}">{% endif %}
+  {% elif c.type == 'bool' %}
+    <label class="switch"><input id="{{ fid }}" type="checkbox" name="{{ c.name }}" {{ 'checked' if v in (true, 'on', 'True') }}> <span>{{ t('yes') }}</span></label>
+  {% else %}
+    {% set itype = {'int': 'number', 'numeric': 'number', 'date': 'date', 'time': 'time'}.get(c.type, 'text') %}
+    <input id="{{ fid }}" type="{{ itype }}" name="{{ c.name }}" value="{{ v if v is not none else '' }}"
+           {{ 'step=0.01' if c.type == 'numeric' }} {{ 'required' if c.required }} {{ 'readonly' if locked }}>
+  {% endif %}
+</div>

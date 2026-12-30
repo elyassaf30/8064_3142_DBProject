@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ tname(table) }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="{{ url_for('screen', name=screen) }}">{{ t(screen) }}</a> /
+  <a href="{{ url_for('table_list', table=table) }}">{{ tname(table) }}</a> /
+  {{ t('new_record') if mode == 'new' else t('edit_record') }}</p>
+
+<section class="hero small">
+  <h1>{{ tname(table) }} · {{ t('new_record') if mode == 'new' else t('edit_record') }}</h1>
+</section>
+
+{% if mode == 'new' %}
+<form method="post" class="panel form">
+  <div class="fields">
+    {% for c in columns %}{% set v = shown.get(c.name) %}{% set locked = false %}{% include "_field.html" %}{% endfor %}
+  </div>
+  <div class="btns">
+    <button class="btn primary">{{ t('save') }}</button>
+    <a class="btn" href="{{ url_for('table_list', table=table) }}">{{ t('cancel') }}</a>
+  </div>
+</form>
+
+{% else %}
+{# Step 1: the key #}
+<form method="get" class="panel form">
+  <h2>1 · {{ t('key') }}</h2>
+  <p class="muted">{{ t('enter_key') }}</p>
+  <div class="fields">
+    {% for c in key_cols %}{% set v = shown.get(c.name) %}{% set locked = false %}{% include "_field.html" %}{% endfor %}
+  </div>
+  <div class="btns"><button class="btn">{{ t('load') }}</button></div>
+</form>
+
+{# Step 2: the other fields #}
+{% if loaded %}
+<form method="post" class="panel form">
+  <h2>2 · {{ t('update') }}</h2>
+  {% for c in key_cols %}<input type="hidden" name="{{ c.name }}" value="{{ shown.get(c.name) }}">{% endfor %}
+  {% if columns %}
+  <div class="fields">
+    {% for c in columns %}{% set v = shown.get(c.name) %}{% set locked = false %}{% include "_field.html" %}{% endfor %}
+  </div>
+  <div class="btns">
+    <button class="btn primary">{{ t('save') }}</button>
+    <a class="btn" href="{{ url_for('table_list', table=table) }}">{{ t('cancel') }}</a>
+  </div>
+  {% else %}
+  <p class="muted">{{ t('all_key') }}</p>
+  {% endif %}
+</form>
+<form method="post" action="{{ url_for('table_delete', table=table) }}" class="panel form danger-zone"
+      onsubmit="return confirm('{{ t('confirm_delete') }}')">
+  {% for c in key_cols %}<input type="hidden" name="{{ c.name }}" value="{{ shown.get(c.name) }}">{% endfor %}
+  <button class="btn danger">🗑️ {{ t('delete') }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

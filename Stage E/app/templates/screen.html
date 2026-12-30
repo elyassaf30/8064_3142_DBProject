@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ t(name) }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">{{ SCREENS[name].icon }} {{ t('app_name') }}</p>
+    <h1>{{ t(name) }}</h1>
+  </div>
+  <p class="lead">{{ t(name ~ '_desc') }}</p>
+</section>
+
+<section class="cards">
+  {% for table in SCREENS[name].tables %}
+  <div class="card table-card">
+    <h3>{{ tname(table) }}</h3>
+    <p class="count">{{ "{:,}".format(counts[table]) }} {{ t('rows') }}</p>
+    <div class="btns">
+      <a class="btn primary" href="{{ url_for('table_list', table=table) }}">{{ t('open') }}</a>
+      {% if not TABLES[table].readonly %}
+      <a class="btn" href="{{ url_for('table_new', table=table) }}">+ {{ t('add') }}</a>
+      <a class="btn" href="{{ url_for('table_edit', table=table) }}">{{ t('update') }}</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

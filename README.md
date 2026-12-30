@@ -12,13 +12,14 @@
 1. [מבוא](#מבוא)
 2. [מסכי המערכת](#מסכי-המערכת)
 3. [שלבי הפרויקט](#שלבי-הפרויקט)
-4. [הרצת מסד הנתונים](#הרצת-מסד-הנתונים)
+4. [הרצת מסד הנתונים והאתר](#הרצת-מסד-הנתונים-והאתר)
 
 דוחות השלבים:
 - [דוח שלב א – עיצוב, בנייה, אכלוס נתונים וגיבוי](Stage%20A/README.md)
 - [דוח שלב ב – שאילתות ואילוצים](Stage%20B/README.md)
 - [דוח שלב ג – אינטגרציה ומבטים](Stage%20C/README.md)
 - [דוח שלב ד – תכנות](Stage%20D/README.md)
+- [דוח שלב ה – ממשק גרפי](Stage%20E/README.md)
 
 ## מבוא
 
@@ -61,11 +62,11 @@ https://ai.studio/apps/9d5f3995-79eb-4a04-adef-a010a644c196
 | ב | שאילתות ואילוצים | [Stage B](Stage%20B/README.md) |
 | ג | אינטגרציה ומבטים (עם אגף משאבי אנוש) | [Stage C](Stage%20C/README.md) |
 | ד | תכנות (פונקציות, פרוצדורות וטריגרים ב-PL/pgSQL) | [Stage D](Stage%20D/README.md) |
-| ה | ממשק גרפי | יתווסף |
+| ה | ממשק גרפי (אתר ב-Python ו-Flask) | [Stage E](Stage%20E/README.md) |
 
-## הרצת מסד הנתונים
+## הרצת מסד הנתונים והאתר
 
-המסד רץ בדוקר: PostgreSQL ו-pgAdmin.
+הכול רץ בדוקר: PostgreSQL, pgAdmin והאתר של שלב ה.
 
 1. ליצור בתיקייה הראשית קובץ `.env` לפי התבנית `.env.example` (הקובץ לא נשמר בגיט):
 
@@ -100,6 +101,16 @@ pgAdmin זמין בכתובת `http://localhost:8080`.
 
 ```
 docker cp "Stage D/backup4.backup" PostgreSQL_DB:/tmp/backup4.backup
-docker exec PostgreSQL_DB createdb -U <DB_USER_SECRET> welfare_restore
-docker exec PostgreSQL_DB pg_restore -U <DB_USER_SECRET> -d welfare_restore --no-owner --no-privileges /tmp/backup4.backup
+docker exec PostgreSQL_DB createdb -U <DB_USER_SECRET> college_db
+docker exec PostgreSQL_DB pg_restore -U <DB_USER_SECRET> -d college_db --no-owner --no-privileges /tmp/backup4.backup
+```
+
+<div dir="rtl">
+
+4. האתר של שלב ה עובד מול המסד `college_db`. מפעילים אותו ופותחים בדפדפן את `http://localhost:5000` (הוראות מלאות: [Instructions.md](Stage%20E/Instructions.md)):
+
+</div>
+
+```
+docker compose up -d --build
 ```

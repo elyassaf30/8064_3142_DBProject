@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ t('home') }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>{{ t('welcome') }}</h1>
+  </div>
+  <p class="lead">{{ t('welcome_text') }}</p>
+</section>
+
+<section class="stats">
+  {% for key, icon, table in [('students','🎓','student'),('staff','👥','staff_member'),('buildings','🏢','building'),('rooms','🛏️','room'),('purchases','🧾','meal_purchase'),('items','🍽️','menu_item')] %}
+  <a class="stat" href="{{ url_for('table_list', table=table) }}">
+    <span class="stat-icon">{{ icon }}</span>
+    <span class="stat-num">{{ "{:,}".format(stats[key]) }}</span>
+    <span class="stat-label">{{ t('stat_' ~ key) }}</span>
+  </a>
+  {% endfor %}
+</section>
+
+<section class="cards">
+  {% for name, s in SCREENS.items() %}
+  <a class="card screen-card" href="{{ url_for('screen', name=name) }}">
+    <span class="card-icon">{{ s.icon }}</span>
+    <h3>{{ t(name) }}</h3>
+    <p>{{ t(name ~ '_desc') }}</p>
+    <span class="more">{{ s.tables|length }} {{ t('tables') }} · {{ t('open') }} →</span>
+  </a>
+  {% endfor %}
+  <a class="card screen-card accent" href="{{ url_for('reports_home') }}">
+    <span class="card-icon">📊</span>
+    <h3>{{ t('reports') }}</h3>
+    <p>{{ t('reports_desc') }}</p>
+    <span class="more">{{ t('open') }} →</span>
+  </a>
+</section>
+
+<section class="two">
+  <div class="panel">
+    <h2>{{ t('fullest') }}</h2>
+    <table class="grid">
+      {% for b in fullest %}
+      <tr>
+        <td><strong>{{ b.building_name }}</strong><br><small>{{ b.campus }}</small></td>
+        <td class="num">{{ b.residents }} / {{ b.beds }}</td>
+        <td class="bar-cell"><div class="bar"><span style="width: {{ b.pct }}%"></span></div><small>{{ b.pct }}%</small></td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  <div class="panel">
+    <h2>{{ t('top_items') }}</h2>
+    <table class="grid">
+      {% for m in top_items %}
+      <tr>
+        <td><strong>{{ m.item_name }}</strong><br><small>{{ m.category_name }}</small></td>
+        <td class="num">{{ "{:,}".format(m.sold) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ t('reports') }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">📊 {{ t('app_name') }}</p>
+    <h1>{{ t('reports') }}</h1>
+  </div>
+  <p class="lead">{{ t('reports_desc') }}</p>
+</section>
+
+{% for title, items in [(t('programs'), programs), (t('queries'), queries), (t('views'), views)] %}
+<h2 class="section-title">{{ title }}</h2>
+<section class="cards">
+  {% for r in items %}
+  <a class="card report-card" href="{{ url_for('report_run', rid=r.id) }}">
+    <p class="tag">{{ pick(r.tag) }}{% if r.code %} · <code dir="ltr">{{ r.code }}</code>{% endif %}</p>
+    <h3>{{ pick(r.title) }}</h3>
+    {% if r.desc %}<p>{{ pick(r.desc) }}</p>{% endif %}
+    <span class="more">{{ t('run') }} →</span>
+  </a>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}
