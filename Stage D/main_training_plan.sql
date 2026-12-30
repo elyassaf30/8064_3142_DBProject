@@ -7,9 +7,11 @@
 --  1. Gets the ref cursor of employees in department 601 (Student Welfare)
 --     who need training, reads it row by row, prints the first 5 and
 --     counts them all.
---  2. Sends all of them to course 203, "Academic Advising & Student
+--  2. Sends them to course 203, "Academic Advising & Student
 --     Retention Best Practices" (a course that fits dorm and dining staff).
---  3. Runs the report again to show that nobody is left without training.
+--     The course is held in a lecture hall / online and has 100 seats,
+--     so the 100 who waited longest get in and the rest wait for the next one.
+--  3. Runs the report again to show how many still need training.
 -- =====================================================================
 
 DO $$
@@ -17,6 +19,7 @@ DECLARE
   c_main_department CONSTANT INT  := 601;               -- Student Welfare
   c_main_course     CONSTANT INT  := 203;
   c_course_date     CONSTANT DATE := DATE '2026-12-01';
+  c_max_seats       CONSTANT INT  := 100;
 
   v_cur     refcursor;
   v_row     RECORD;
@@ -40,7 +43,7 @@ BEGIN
   RAISE NOTICE '  ... % employees in the cursor', v_before;
 
   RAISE NOTICE '===== Step 2: send them to a course =====';
-  CALL pr_assign_training(c_main_department, c_main_course, c_course_date, 2);
+  CALL pr_assign_training(c_main_department, c_main_course, c_course_date, 2, c_max_seats);
 
   RAISE NOTICE '===== Step 3: the report again =====';
   v_cur := fn_training_gap_report(c_main_department, 2);

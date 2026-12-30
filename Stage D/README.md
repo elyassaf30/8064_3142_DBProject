@@ -28,7 +28,7 @@
 |---|---|---|---|
 | פונקציה | `fn_training_gap_report` | משאבי אנוש | מחזירה Ref Cursor של העובדים במחלקה שצריכים השתלמות |
 | פונקציה | `fn_manager_bonus_pct` | רווחת הסטודנט | מחשבת את אחוז ההעלאה של אחראי מעונות לפי התפוסה בבניין שלו |
-| פרוצדורה | `pr_assign_training` | משאבי אנוש | רושמת להשתלמות את כל העובדים במחלקה שצריכים אותה |
+| פרוצדורה | `pr_assign_training` | משאבי אנוש | רושמת להשתלמות את העובדים במחלקה שצריכים אותה, לפי מספר המקומות בקורס |
 | פרוצדורה | `pr_dorm_manager_raises` | שני האגפים | נותנת את ההעלאה השנתית לכל אחראי המעונות |
 | טריגר (UPDATE) | `trg_salary_change` | משאבי אנוש | בודק כל שינוי שכר ורושם אותו בהיסטוריית השכר |
 | טריגר (INSERT, UPDATE) | `trg_room_capacity` | רווחת הסטודנט | לא מאפשר לשבץ סטודנט לחדר מלא |
@@ -387,12 +387,13 @@ ERROR:  Staff member 2001 is not a dorm manager
 
 ## פרוצדורה 1 – pr_assign_training
 
-**תיאור:** רושמת להשתלמות את כל העובדים במחלקה שצריכים השתלמות, לפי אותו כלל כמו בפונקציה 1: אין השתלמות ב-`p_years` השנים האחרונות. לכל עובד כזה נוספת שורה ל-`employee_training` (**INSERT**). הפרוצדורה:
+**תיאור:** רושמת להשתלמות את העובדים במחלקה שצריכים השתלמות, לפי אותו כלל כמו בפונקציה 1: אין השתלמות ב-`p_years` השנים האחרונות. לכל עובד כזה נוספת שורה ל-`employee_training` (**INSERT**). הפרוצדורה:
 1. בודקת שתאריך הקורס לא בעתיד, ושהקורס והמחלקה קיימים. כל אחד מהם נקרא עם `SELECT INTO`, הקורס לרשומה מסוג `training_course%ROWTYPE`. אם משהו לא תקין, היא זורקת חריגה.
-2. עוברת על העובדים עם **cursor מפורש עם פרמטרים**.
-3. **מדלגת** על עובד שהתקבל פחות מ-30 יום לפני הקורס, כי הוא עדיין בקליטה.
-4. מוסיפה את השורה בתוך בלוק `BEGIN ... EXCEPTION`. אפשר לרשום גם קורס שהתקיים בעבר, ואם העובד כבר רשום לאותו קורס באותו תאריך, החריגה `unique_violation` **נתפסת ונספרת**, והפרוצדורה ממשיכה לעובד הבא.
-5. מדפיסה סיכום: כמה נוספו, כמה דולגו בגלל קליטה, וכמה כבר היו רשומים.
+2. עוברת על העובדים עם **cursor מפורש עם פרמטרים**. הסדר: קודם מי שמחכה הכי הרבה זמן (בלי השתלמות בכלל, אחר כך ההשתלמות האחרונה הכי ישנה, ואחר כך הוותק).
+3. לקורס יש מספר מקומות (`p_max_seats`, ברירת מחדל 100). כשהקורס מתמלא, שאר העובדים **נספרים ברשימת המתנה** לקורס הבא. מספר מקומות לא חיובי זורק חריגה.
+4. **מדלגת** על עובד שהתקבל פחות מ-30 יום לפני הקורס, כי הוא עדיין בקליטה.
+5. מוסיפה את השורה בתוך בלוק `BEGIN ... EXCEPTION`. אפשר לרשום גם קורס שהתקיים בעבר, ואם העובד כבר רשום לאותו קורס באותו תאריך, החריגה `unique_violation` **נתפסת ונספרת**, והפרוצדורה ממשיכה לעובד הבא.
+6. מדפיסה סיכום: כמה נוספו מתוך מספר המקומות, כמה דולגו בגלל קליטה, כמה כבר היו רשומים, וכמה ברשימת ההמתנה.
 
 </div>
 
@@ -406,6 +407,11 @@ ERROR:  Staff member 2001 is not a dorm manager
 --  For each such employee a row is added to EMPLOYEE_TRAINING with the
 --  given completion date.
 --
+--  The course has a limited number of seats (p_max_seats, default 100:
+--  a lecture hall or online course). The employees who waited longest get
+--  the seats first: never trained, then the oldest last training, then
+--  the earliest hire date. The rest are counted on a waiting list.
+--
 --  Rules:
 --    * employees hired less than 30 days before the course date are still
 --      in onboarding and are skipped
@@ -414,13 +420,18 @@ ERROR:  Staff member 2001 is not a dorm manager
 --      skipped (the unique_violation is caught and counted)
 --  Prints a summary at the end.
 --
---  Exceptions: unknown course, unknown department, course date in the future.
+--  Exceptions: unknown course, unknown department, course date in the future,
+--              number of seats not positive.
 -- =====================================================================
+
+-- the old version had 4 parameters; drop it so there is only one procedure
+DROP PROCEDURE IF EXISTS pr_assign_training(INT, INT, DATE, INT);
 
 CREATE OR REPLACE PROCEDURE pr_assign_training(p_department_id    INT,
                                                p_course_id        INT,
                                                p_completion_date  DATE DEFAULT CURRENT_DATE,
-                                               p_years            INT  DEFAULT 2)
+                                               p_years            INT  DEFAULT 2,
+                                               p_max_seats        INT  DEFAULT 100)
 LANGUAGE plpgsql
 AS $$
 DECLARE
@@ -434,7 +445,11 @@ DECLARE
       AND NOT EXISTS (SELECT 1 FROM employee_training t
                       WHERE t.staff_id = s.staff_id
                         AND t.completion_date >= p_cutoff)
-    ORDER BY s.staff_id;
+    -- the employees who waited longest get the seats first
+    ORDER BY (SELECT MAX(t.completion_date) FROM employee_training t
+              WHERE t.staff_id = s.staff_id) NULLS FIRST,
+             s.hire_date,
+             s.staff_id;
 
   v_course     training_course%ROWTYPE;   -- record of the course
   v_dept_name  department.department_name%TYPE;
@@ -442,7 +457,13 @@ DECLARE
   v_added      INT := 0;
   v_onboarding INT := 0;
   v_duplicate  INT := 0;
+  v_waiting    INT := 0;
 BEGIN
+  IF p_max_seats IS NULL OR p_max_seats <= 0 THEN
+    RAISE EXCEPTION 'p_max_seats must be a positive number of seats (got %)', p_max_seats
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+
   IF p_completion_date > CURRENT_DATE THEN
     RAISE EXCEPTION 'Course date % is in the future', p_completion_date
       USING ERRCODE = 'invalid_parameter_value';
@@ -465,6 +486,11 @@ BEGIN
     FETCH c_staff INTO v_emp;
     EXIT WHEN NOT FOUND;
 
+    IF v_added >= p_max_seats THEN
+      v_waiting := v_waiting + 1;                -- the course is full
+      CONTINUE;
+    END IF;
+
     IF v_emp.hire_date > p_completion_date - 30 THEN
       v_onboarding := v_onboarding + 1;          -- still in onboarding
       CONTINUE;
@@ -483,8 +509,9 @@ BEGIN
 
   RAISE NOTICE 'Course "%" (%) on % for department %:',
                v_course.course_name, v_course.provider_name, p_completion_date, v_dept_name;
-  RAISE NOTICE '  added: %, skipped (onboarding): %, skipped (already registered): %',
-               v_added, v_onboarding, v_duplicate;
+  RAISE NOTICE '  added: % of % seats, skipped (onboarding): %, skipped (already registered): %',
+               v_added, p_max_seats, v_onboarding, v_duplicate;
+  RAISE NOTICE '  waiting list (course full): %', v_waiting;
 END;
 $$;
 ```
@@ -502,7 +529,8 @@ $$;
 
 CALL pr_assign_training(107, 201, DATE '2023-03-15');
 NOTICE:  Course "Pedagogical Innovation & Active Teaching Methods" (Center for Teaching Excellence) on 2023-03-15 for department Finance & Accounting:
-NOTICE:    added: 2, skipped (onboarding): 0, skipped (already registered): 0
+NOTICE:    added: 2 of 100 seats, skipped (onboarding): 0, skipped (already registered): 0
+NOTICE:    waiting list (course full): 0
 CALL
 
  staff_id |     employee     | course_id | completion_date
@@ -527,7 +555,8 @@ CALL
 ```
 CALL pr_assign_training(107, 201, DATE '2023-03-15');
 NOTICE:  Course "Pedagogical Innovation & Active Teaching Methods" (Center for Teaching Excellence) on 2023-03-15 for department Finance & Accounting:
-NOTICE:    added: 0, skipped (onboarding): 0, skipped (already registered): 2
+NOTICE:    added: 0 of 100 seats, skipped (onboarding): 0, skipped (already registered): 2
+NOTICE:    waiting list (course full): 0
 CALL
 ```
 
@@ -952,8 +981,8 @@ ERROR:  Room 202 in building 2 is full: 1 of 1 beds taken between 2025-10-01 and
 
 **תיאור:** תוכנית השתלמויות למחלקה החדשה, Student Welfare (601). בשלב ג ראינו שאף אחד מ-1,101 העובדים שלה לא עשה השתלמות, וזו התוכנית שמטפלת בזה. התוכנית מזמנת את **הפונקציה `fn_training_gap_report`** ואת **הפרוצדורה `pr_assign_training`**:
 1. מקבלת מהפונקציה את ה-Ref Cursor, קוראת ממנו שורה אחר שורה עם `FETCH`, מדפיסה את 5 העובדים הראשונים וסופרת את כולם.
-2. רושמת את כולם לקורס 203, "Academic Advising & Student Retention Best Practices", קורס שמתאים לצוות של מעונות וחדר אוכל.
-3. מריצה את הפונקציה שוב, כדי להראות שלא נשאר אף עובד בלי השתלמות.
+2. רושמת אותם לקורס 203, "Academic Advising & Student Retention Best Practices", קורס שמתאים לצוות של מעונות וחדר אוכל. הקורס מתקיים באולם או מקוון, ויש בו 100 מקומות: נרשמים 100 העובדים שמחכים הכי הרבה זמן, והשאר ממתינים לקורס הבא.
+3. מריצה את הפונקציה שוב, כדי להראות כמה עובדים עוד צריכים השתלמות.
 
 </div>
 
@@ -967,9 +996,11 @@ ERROR:  Room 202 in building 2 is full: 1 of 1 beds taken between 2025-10-01 and
 --  1. Gets the ref cursor of employees in department 601 (Student Welfare)
 --     who need training, reads it row by row, prints the first 5 and
 --     counts them all.
---  2. Sends all of them to course 203, "Academic Advising & Student
+--  2. Sends them to course 203, "Academic Advising & Student
 --     Retention Best Practices" (a course that fits dorm and dining staff).
---  3. Runs the report again to show that nobody is left without training.
+--     The course is held in a lecture hall / online and has 100 seats,
+--     so the 100 who waited longest get in and the rest wait for the next one.
+--  3. Runs the report again to show how many still need training.
 -- =====================================================================
 
 DO $$
@@ -977,6 +1008,7 @@ DECLARE
   c_main_department CONSTANT INT  := 601;               -- Student Welfare
   c_main_course     CONSTANT INT  := 203;
   c_course_date     CONSTANT DATE := DATE '2026-12-01';
+  c_max_seats       CONSTANT INT  := 100;
 
   v_cur     refcursor;
   v_row     RECORD;
@@ -1000,7 +1032,7 @@ BEGIN
   RAISE NOTICE '  ... % employees in the cursor', v_before;
 
   RAISE NOTICE '===== Step 2: send them to a course =====';
-  CALL pr_assign_training(c_main_department, c_main_course, c_course_date, 2);
+  CALL pr_assign_training(c_main_department, c_main_course, c_course_date, 2, c_max_seats);
 
   RAISE NOTICE '===== Step 3: the report again =====';
   v_cur := fn_training_gap_report(c_main_department, 2);
@@ -1017,13 +1049,13 @@ END $$;
 
 <div dir="rtl">
 
-**הוכחה – לפני 1,101 עובדים, אחרי 0:**
+**הוכחה – לפני 1,101 עובדים, נרשמו 100, ואחרי 1,001 (ממתינים לקורס הבא):**
 
 </div>
 
 ```
 NOTICE:  ===== Step 1: who needs training =====
-NOTICE:  Training gap report - department 601 (Student Welfare), no training since 2024-12-28
+NOTICE:  Training gap report - department 601 (Student Welfare), no training since 2024-12-30
 NOTICE:    Cashier : 601 employees need training
 NOTICE:    Dorm manager : 500 employees need training
 NOTICE:    Total: 1101 employees
@@ -1035,11 +1067,14 @@ NOTICE:    #5 staff 5 - Yocheved Rubin (Dorm manager), last training: never
 NOTICE:    ... 1101 employees in the cursor
 NOTICE:  ===== Step 2: send them to a course =====
 NOTICE:  Course "Academic Advising & Student Retention Best Practices" (Student Counseling & Support Center) on 2026-12-01 for department Student Welfare:
-NOTICE:    added: 1101, skipped (onboarding): 0, skipped (already registered): 0
+NOTICE:    added: 100 of 100 seats, skipped (onboarding): 0, skipped (already registered): 0
+NOTICE:    waiting list (course full): 1001
 NOTICE:  ===== Step 3: the report again =====
-NOTICE:  Training gap report - department 601 (Student Welfare), no training since 2024-12-28
-NOTICE:    Everyone in this department is up to date.
-NOTICE:  Employees who need training: before 1101 -> after 0
+NOTICE:  Training gap report - department 601 (Student Welfare), no training since 2024-12-30
+NOTICE:    Cashier : 551 employees need training
+NOTICE:    Dorm manager : 450 employees need training
+NOTICE:    Total: 1001 employees
+NOTICE:  Employees who need training: before 1101 -> after 1001
 DO
 ```
 
